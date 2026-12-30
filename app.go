@@ -168,18 +168,32 @@ func (a *App) configCmd(args []string) error {
 	var initFile bool
 	fs := a.newFlagSet("config")
 	fs.BoolVar(&initFile, "init", false, "")
-	if _, err := parseArgs(fs, args); err != nil {
+	pos, err := parseArgs(fs, args)
+	if err != nil {
 		return a.usageErr(err)
+	}
+	if len(pos) > 1 || (len(pos) == 1 && pos[0] != "rewrite") {
+		return a.usageErr(fmt.Errorf("unexpected argument %q", pos[len(pos)-1]))
 	}
 	if err := a.openRepo(); err != nil {
 		return err
+	}
+	if len(pos) == 1 {
+		if initFile {
+			return a.usageErr(errors.New("--init and rewrite are mutually exclusive"))
+		}
+		if err := RewriteConfig(a.Repo.Dir); err != nil {
+			return err
+		}
+		fmt.Fprintf(a.Out, "rewrote %s\n", ConfigFile)
+		return nil
 	}
 	path := filepath.Join(a.Repo.Dir, ConfigFile)
 	if initFile {
 		if _, err := os.Stat(path); err == nil {
 			return fmt.Errorf("%s already exists", path)
 		}
-		if err := os.WriteFile(path, []byte(starterConfig), 0o644); err != nil {
+		if err := os.WriteFile(path, []byte(RenderConfig(Config{})), 0o644); err != nil {
 			return err
 		}
 		fmt.Fprintf(a.Out, "wrote %s (commit it)\n", path)

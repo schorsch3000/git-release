@@ -343,3 +343,53 @@ func TestCompleteAndHelp(t *testing.T) {
 		t.Error("help broken")
 	}
 }
+
+func TestCreatedConfigIsFullyPopulated(t *testing.T) {
+	e := newEnv(t, "")
+	if code, out, errs := e.run(false, "", "v0.1.0"); code != 0 {
+		t.Fatalf("%s %s", out, errs)
+	}
+	got := e.git("show", "HEAD:"+ConfigFile)
+	for _, want := range []string{"# Release branch", "tag_prefix = \"v\"", "# sign = false", "# post = ", "# bump = ["} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %q in:\n%s", want, got)
+		}
+	}
+}
+
+func TestConfigRewrite(t *testing.T) {
+	e := newEnv(t, "post = [\"a\", \"b\"]\nsign = true\n# my note\nbranch = \"dev\"\ntag_prefix = \"\"\n")
+	if code, _, errs := e.run(false, "", "config", "rewrite"); code != 0 {
+		t.Fatal(errs)
+	}
+	b, _ := os.ReadFile(filepath.Join(e.work, ConfigFile))
+	s := string(b)
+	if strings.Contains(s, "my note") || !strings.Contains(s, "# Create a signed tag.") {
+		t.Fatalf("not canonical:\n%s", s)
+	}
+	cfg, _, err := LoadConfig(e.work)
+	if err != nil || cfg.Branch != "dev" || !cfg.Sign || len(cfg.Post) != 2 || cfg.TagPrefix == nil || *cfg.TagPrefix != "" {
+		t.Fatalf("values lost: %+v %v\n%s", cfg, err, s)
+	}
+	// idempotent
+	e.run(false, "", "config", "rewrite")
+	b2, _ := os.ReadFile(filepath.Join(e.work, ConfigFile))
+	if string(b2) != s {
+		t.Fatal("rewrite not idempotent")
+	}
+	if code, _, _ := e.run(false, "", "config", "bogus"); code == 0 {
+		t.Fatal("bogus accepted")
+	}
+}
+
+func TestSaveTagPrefixIntoStarter(t *testing.T) {
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, ConfigFile), []byte(RenderConfig(Config{})), 0o644)
+	if err := SaveTagPrefix(dir, "v"); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := os.ReadFile(filepath.Join(dir, ConfigFile))
+	if strings.Count(string(b), "tag_prefix") != 1 || !strings.Contains(string(b), "\ntag_prefix = \"v\"\n") {
+		t.Fatalf("%s", b)
+	}
+}

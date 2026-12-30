@@ -5,7 +5,7 @@ const helpText = `git release - tag a semver release safely
 USAGE
   git release [major|minor|patch|<version>] [flags]
   git release undo [<tag>] [--yes] [--dry-run] [--force-remote]
-  git release config [--init]
+  git release config [--init | rewrite]
   git release complete [bash|zsh|fish]
   git release help
 
@@ -83,6 +83,13 @@ BUMP EXAMPLES
 POST EXAMPLES
   post = ["git push origin HEAD --follow-tags"]
   post = ["git push origin HEAD --follow-tags", "gh release create \"$GIT_RELEASE_TAG\" --generate-notes"]
+
+CONFIG COMMANDS
+  git release config           show effective settings
+  git release config --init    write a fully commented starter file
+  git release config rewrite   re-render the existing file in the --init layout, keeping
+                               all values (your own comments are dropped)
+  A config file created by git-release itself always uses this layout.
 
 UNDO
   If a step fails after changes began, the exact rollback commands are printed and, on a
